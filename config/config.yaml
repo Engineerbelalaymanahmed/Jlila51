@@ -1,0 +1,23 @@
+environment: development
+
+logging:
+  level: INFO
+  log_dir: logs
+  json_logs: false
+  rotation: "10 MB"
+  retention: "14 days"
+
+network:
+  timeout_seconds: 5.0
+  max_concurrent_tasks: 10
+  user_agent: "Jlila51-Framework/0.1"
+
+database:
+  url: "sqlite:///cache/jlila51.db"
+
+api:
+  rate_limit_per_minute: 60
+  # Let API callers scan loopback / private / link-local addresses.
+  # Keep this false on any instance reachable from an untrusted network:
+  # otherwise a leaked API key can reach internal services and cloud metadata.
+  allow_private_targets: false

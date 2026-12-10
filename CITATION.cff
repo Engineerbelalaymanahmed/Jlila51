@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use Jlila51 in research or a report, please cite it as below."
+title: "Jlila51"
+abstract: >-
+  A defensive Python framework for authorized network assessment, OSINT and
+  automated reporting, with a CLI, a REST API and a desktop GUI sharing one
+  core engine.
+type: software
+authors:
+  - family-names: "Ahmed"
+    given-names: "Belal Ayman"
+    affiliation: "EBAA Research Lab"
+license: MIT
+version: "0.1.0"
+date-released: "2026-12-10"
+keywords:
+  - cybersecurity
+  - osint
+  - security-research
+  - digital-intelligence
+  - security-assessment
+  - python
+repository-code: "https://github.com/Engineerbelalaymanahmed/Jlila51"

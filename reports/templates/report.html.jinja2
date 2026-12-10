@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ framework_name }} Report — {{ target }}</title>
+<style>
+  :root {
+    --critical: #7f1d1d;
+    --high: #dc2626;
+    --medium: #d97706;
+    --low: #2563eb;
+    --info: #6b7280;
+    --ink: #1f2937;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    margin: 0;
+    padding: 32px 40px;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  header { border-bottom: 3px solid var(--ink); padding-bottom: 16px; margin-bottom: 24px; }
+  header h1 { margin: 0 0 4px; font-size: 22px; }
+  header .meta { color: var(--muted); font-size: 12px; }
+  h2 {
+    font-size: 15px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 6px;
+    margin-top: 32px;
+  }
+  .summary-grid { display: flex; gap: 24px; margin: 16px 0; flex-wrap: wrap; }
+  .summary-card {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 16px;
+    min-width: 110px;
+  }
+  .summary-card .value { font-size: 24px; font-weight: 700; }
+  .summary-card .label { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+  .risk-bars { margin: 16px 0; }
+  .risk-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; }
+  .risk-row .label { width: 70px; text-transform: uppercase; font-weight: 600; }
+  .risk-row .bar-track {
+    flex: 1; background: var(--line); border-radius: 4px; height: 10px; overflow: hidden;
+  }
+  .risk-row .bar-fill { height: 100%; border-radius: 4px; }
+  .risk-row .count { width: 24px; text-align: right; }
+  .finding { border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-bottom: 12px; }
+  .finding .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    font-size: 10px; font-weight: 700; color: white; text-transform: uppercase;
+    margin-right: 8px;
+  }
+  .finding h3 { display: inline; font-size: 14px; margin: 0; }
+  .finding .module { color: var(--muted); font-size: 11px; margin-top: 4px; }
+  .finding .detail, .finding .recommendation { font-size: 12px; margin-top: 6px; }
+  .finding .recommendation { color: #065f46; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); font-size: 12px; }
+  footer { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+</style>
+</head>
+<body>
+  <header>
+    <h1>{{ framework_name }} — Security Assessment Report</h1>
+    <div class="meta">
+      Target: <strong>{{ target }}</strong> &middot;
+      Session: {{ session_id[:8] }} &middot;
+      Generated: {{ generated_at }}
+    </div>
+  </header>
+
+  <h2>Executive Summary</h2>
+  <div class="summary-grid">
+    <div class="summary-card"><div class="value">{{ modules_run }}</div><div class="label">Modules Run</div></div>
+    <div class="summary-card"><div class="value">{{ modules_succeeded }}</div><div class="label">Succeeded</div></div>
+    <div class="summary-card"><div class="value">{{ modules_failed }}</div><div class="label">Failed</div></div>
+    <div class="summary-card"><div class="value">{{ total_findings }}</div><div class="label">Findings</div></div>
+  </div>
+
+  <div class="risk-bars">
+    {% for level in ["critical", "high", "medium", "low", "info"] %}
+    <div class="risk-row">
+      <div class="label" style="color: var(--{{ level }});">{{ level }}</div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width: {{ (risk_counts[level] / total_findings * 100) if total_findings else 0 }}%; background: var(--{{ level }});"></div>
+      </div>
+      <div class="count">{{ risk_counts[level] }}</div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <h2>Findings</h2>
+  {% if findings %}
+    {% for finding in findings %}
+    <div class="finding">
+      <span class="badge" style="background: var(--{{ finding.risk }});">{{ finding.risk }}</span>
+      <h3>{{ finding.title }}</h3>
+      <div class="module">Module: {{ finding.module }}</div>
+      {% if finding.detail %}<div class="detail">{{ finding.detail }}</div>{% endif %}
+      <div class="recommendation">&rarr; {{ finding.recommendation }}</div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <p>No findings were raised during this assessment.</p>
+  {% endif %}
+
+  <h2>Technical Details — Module Timeline</h2>
+  <table>
+    <tr><th>Module</th><th>Success</th><th>Duration (s)</th><th>Errors</th></tr>
+    {% for module in modules %}
+    <tr>
+      <td>{{ module.name }}</td>
+      <td>{{ "Yes" if module.success else "No" }}</td>
+      <td>{{ "%.2f"|format(module.duration_seconds) if module.duration_seconds is not none else "-" }}</td>
+      <td>{{ module.errors|join(", ") if module.errors else "-" }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <footer>
+    Generated by {{ framework_name }} — {{ framework_tagline }} v{{ framework_version }}.
+    For authorized security testing only. Findings reflect a point-in-time assessment.
+  </footer>
+</body>
+</html>
