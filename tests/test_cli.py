@@ -18,6 +18,16 @@ def test_version_command():
     assert "Jlila51" in result.stdout
 
 
+def test_version_flag_reports_the_installed_package_version():
+    """--version must print the version from the package metadata, not a copy."""
+    from importlib import metadata
+
+    result = runner.invoke(app, ["--version"])
+
+    assert result.exit_code == 0
+    assert metadata.version("jlila51-framework") in result.stdout
+
+
 def test_modules_command_lists_known_modules():
     result = runner.invoke(app, ["modules"])
     assert result.exit_code == 0

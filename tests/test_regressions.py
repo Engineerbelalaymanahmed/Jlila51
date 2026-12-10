@@ -12,6 +12,7 @@ import datetime as dt
 import socket
 import ssl
 import threading
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -84,47 +85,97 @@ def test_get_engine_leaves_memory_databases_alone():
 # ---------------------------------------------------------------------------
 
 
+def _write_test_certificate(directory: Path, *, expired: bool) -> tuple[Path, Path]:
+    """Write a throwaway self-signed localhost certificate into ``directory``.
+
+    The key pair is generated per test run and never stored in the repository: a
+    public source tree should not carry private keys, not even test ones.
+    """
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import NameOID
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    name = x509.Name(
+        [
+            x509.NameAttribute(NameOID.COMMON_NAME, "localhost"),
+            x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Jlila51 Test"),
+        ]
+    )
+    now = dt.datetime.now(dt.UTC)
+    if expired:
+        not_before = now - dt.timedelta(days=800)
+        not_after = now - dt.timedelta(days=400)
+    else:
+        not_before = now - dt.timedelta(days=1)
+        not_after = now + dt.timedelta(days=365)
+
+    certificate = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(not_before)
+        .not_valid_after(not_after)
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+        .sign(key, hashes.SHA256())
+    )
+
+    cert_file = directory / "test_cert.pem"
+    key_file = directory / "test_key.pem"
+    cert_file.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
+    key_file.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.TraditionalOpenSSL,
+            serialization.NoEncryption(),
+        )
+    )
+    return cert_file, key_file
+
+
 @pytest.fixture
-def self_signed_tls_server() -> int:
-    """A local TLS server presenting a self-signed certificate; yields its port."""
-    here = Path(__file__).resolve().parent
-    cert_file = here / "fixtures" / "self_signed_cert.pem"
-    key_file = here / "fixtures" / "self_signed_key.pem"
-    if not cert_file.exists() or not key_file.exists():
-        pytest.skip("self-signed test certificate fixtures are missing")
+def tls_server(tmp_path: Path) -> Iterator[Callable[..., int]]:
+    """Start local TLS servers on demand; yields a factory that returns the port."""
+    servers: list[socket.socket] = []
 
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    context.load_cert_chain(str(cert_file), str(key_file))
+    def _start(*, expired: bool = False) -> int:
+        cert_file, key_file = _write_test_certificate(tmp_path, expired=expired)
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(str(cert_file), str(key_file))
 
-    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    server.bind(("127.0.0.1", 0))
-    server.listen(5)
-    port = server.getsockname()[1]
+        server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        server.bind(("127.0.0.1", 0))
+        server.listen(5)
+        servers.append(server)
 
-    def _accept_loop() -> None:
-        while True:
-            try:
-                connection, _ = server.accept()
-            except OSError:
-                return
-            try:
-                connection = context.wrap_socket(connection, server_side=True)
-                connection.close()
-            except (OSError, ssl.SSLError):
-                connection.close()
+        def _accept_loop() -> None:
+            while True:
+                try:
+                    connection, _ = server.accept()
+                except OSError:
+                    return
+                try:
+                    wrapped = context.wrap_socket(connection, server_side=True)
+                    wrapped.close()
+                except (OSError, ssl.SSLError):
+                    connection.close()
 
-    threading.Thread(target=_accept_loop, daemon=True).start()
-    try:
-        yield port
-    finally:
+        threading.Thread(target=_accept_loop, daemon=True).start()
+        return int(server.getsockname()[1])
+
+    yield _start
+    for server in servers:
         server.close()
 
 
-def test_ssl_checker_analyses_a_certificate_that_does_not_validate(self_signed_tls_server):
+def test_ssl_checker_analyses_a_certificate_that_does_not_validate(tls_server):
     from modules.ssl_checker.module import SslCheckerModule
 
-    result = SslCheckerModule().execute("localhost", port=self_signed_tls_server, timeout=3)
+    result = SslCheckerModule().execute("localhost", port=tls_server(), timeout=3)
 
     assert result.success is True
     assert result.data["verified"] is False
@@ -143,40 +194,11 @@ def test_ssl_checker_accepts_a_single_label_hostname():
     assert module.validate_target("not valid host!!") is False
 
 
-def test_ssl_checker_reports_expired_certificate(tmp_path):
+def test_ssl_checker_reports_expired_certificate(tls_server):
     """An expired certificate must produce the critical finding, not a fetch error."""
     from modules.ssl_checker.module import SslCheckerModule
 
-    cert_file = Path(__file__).resolve().parent / "fixtures" / "expired_cert.pem"
-    key_file = Path(__file__).resolve().parent / "fixtures" / "expired_key.pem"
-    if not cert_file.exists():
-        pytest.skip("expired-certificate fixture is missing")
-
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    context.load_cert_chain(str(cert_file), str(key_file))
-    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    server.bind(("127.0.0.1", 0))
-    server.listen(5)
-    port = server.getsockname()[1]
-
-    def _accept_loop() -> None:
-        while True:
-            try:
-                connection, _ = server.accept()
-            except OSError:
-                return
-            try:
-                connection = context.wrap_socket(connection, server_side=True)
-                connection.close()
-            except (OSError, ssl.SSLError):
-                connection.close()
-
-    threading.Thread(target=_accept_loop, daemon=True).start()
-    try:
-        result = SslCheckerModule().execute("localhost", port=port, timeout=3)
-    finally:
-        server.close()
+    result = SslCheckerModule().execute("localhost", port=tls_server(expired=True), timeout=3)
 
     assert result.success is True
     assert result.data["days_remaining"] < 0

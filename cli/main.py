@@ -57,8 +57,25 @@ app.add_typer(plugin_cmd.app, name="plugin", help="Manage plugins loaded from pl
 app.add_typer(apikey_cmd.app, name="apikey", help="Manage REST API keys.")
 
 
+def _print_version(value: bool) -> None:
+    """Handle --version before anything else, so it never needs a config file."""
+    if value:
+        console.print(f"{FRAMEWORK_NAME} v{__version__}")
+        raise typer.Exit()
+
+
 @app.callback()
-def bootstrap(ctx: typer.Context) -> None:
+def bootstrap(
+    ctx: typer.Context,
+    show_version: bool = typer.Option(
+        False,
+        "--version",
+        "-V",
+        help="Show the framework version and exit.",
+        is_eager=True,
+        callback=_print_version,
+    ),
+) -> None:
     """Load configuration and initialize logging before any subcommand runs."""
     config = ConfigManager().config
     setup_logging(config.logging)

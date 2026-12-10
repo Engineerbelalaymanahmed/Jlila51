@@ -13,7 +13,7 @@
 <p align="center">
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%20%7C%203.12-blue">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green">
-  <img alt="Status: v0.1.0" src="https://img.shields.io/badge/status-v0.1.0-orange">
+  <img alt="Status: v0.1.1" src="https://img.shields.io/badge/status-v0.1.1-orange">
 </p>
 
 ---
@@ -205,15 +205,16 @@ Start here for context:
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) &mdash; every design decision, and why
 - [docs/AUDIT.md](docs/AUDIT.md) &mdash; the pre-release audit: what was found and fixed
 - [docs/TEST-REPORT.md](docs/TEST-REPORT.md) &mdash; the exact verification run behind v0.1.0
+- [docs/RELEASE-NOTES-v0.1.1.md](docs/RELEASE-NOTES-v0.1.1.md) &mdash; what changed in the current release
 - [CONTRIBUTING.md](CONTRIBUTING.md) &mdash; how to add a module or a plugin
 - [ROADMAP.md](ROADMAP.md) &mdash; what is implemented, what is planned, what is out of scope
 
 ## Status
 
-**v0.1.0 &mdash; first public release.** All six modules, the API, the GUI, the
-plugin SDK, persistence and reporting are implemented and covered by tests. It is
-a pre-1.0 project: the CLI and module data keys are stable, but the Python
-package layout may still change.
+**v0.1.1 &mdash; current release** (v0.1.0 was the first public release). All six
+modules, the API, the GUI, the plugin SDK, persistence and reporting are
+implemented and covered by tests. It is a pre-1.0 project: the CLI and module
+data keys are stable, but the Python package layout may still change.
 
 ## License
 

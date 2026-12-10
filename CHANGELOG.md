@@ -8,6 +8,25 @@ All notable changes to this project are documented here. The format follows
 
 Nothing yet.
 
+## [0.1.1] — 2026-12-10
+
+Follow-up to 0.1.0 covering two points raised during the release verification.
+No change to any module, CLI command, REST endpoint, report format or stored
+data: existing sessions, API keys and reports keep working as they are.
+
+### Changed
+
+- **No private keys in the repository.** The four PEM files the TLS regression
+  tests used to load (`tests/fixtures/*.pem`) are gone. Those tests now generate
+  a throwaway localhost certificate in a temporary directory at run time, so
+  they still exercise a real self-signed certificate and a real expired one.
+  Nothing in the source tree contains a private key.
+- **`jlila51 --version`** (`-V`) prints the version and exits without loading
+  configuration or logging. The value comes from the installed package metadata
+  via `importlib.metadata`, so `pyproject.toml` is the only place a release
+  version is written. `core/version.py` keeps a constant fallback for running
+  from a source tree that was never installed.
+
 ## [0.1.0] — 2026-12-10
 
 First public release: the audited, tested baseline of the framework as it stood
@@ -118,5 +137,6 @@ protection against DNS rebinding or redirect chains), `/metrics` and
 `/api/v1/health` are unauthenticated, GeoIP uses the provider's plain-HTTP free
 tier, and the API has no per-user accounts or roles.
 
-[Unreleased]: https://github.com/Engineerbelalaymanahmed/Jlila51/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Engineerbelalaymanahmed/Jlila51/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Engineerbelalaymanahmed/Jlila51/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Engineerbelalaymanahmed/Jlila51/releases/tag/v0.1.0
